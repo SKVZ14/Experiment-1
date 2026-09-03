@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Class Check-In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14213D;
+    --ink-soft:#1c2a4d;
+    --paper:#FAF7F0;
+    --success:#2BAF66;
+    --error:#E4572E;
+    --gold:#D4A94C;
+    --muted:rgba(250,247,240,0.65);
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; height:100%;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    text-align:center;
+  }
+  .card{ max-width:360px; width:100%; }
+  .icon{
+    width:84px; height:84px;
+    margin:0 auto 22px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(250,247,240,0.08);
+  }
+  .icon svg{ width:42px; height:42px; }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:1.5rem;
+    margin:0 0 8px;
+  }
+  p{ color:var(--muted); margin:0; font-size:0.95rem; }
+  .time{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.85rem;
+    color:var(--gold);
+    margin-top:14px;
+  }
+  .spinner{
+    width:34px; height:34px;
+    border:3px solid rgba(250,247,240,0.25);
+    border-top-color:var(--gold);
+    border-radius:50%;
+    animation:spin .8s linear infinite;
+    margin:0 auto;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  #configWarning{
+    margin-top:24px;
+    padding:12px 14px;
+    background:rgba(228,87,46,0.16);
+    border:1px solid var(--error);
+    border-radius:12px;
+    font-size:0.78rem;
+    font-family:'IBM Plex Mono',monospace;
+    text-align:left;
+    display:none;
+  }
+
+  /* Deposit/Claim choice screen (regular subjects only) */
+  .choice-row{
+    display:flex;
+    gap:12px;
+    margin-top:26px;
+  }
+  .choice-btn{
+    flex:1;
+    background:var(--ink-soft);
+    border:1px solid rgba(250,247,240,0.16);
+    color:var(--paper);
+    border-radius:14px;
+    padding:20px 14px;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.05rem;
+    cursor:pointer;
+    transition:background .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .choice-btn:active{ background:#243458; }
+  .choice-btn:disabled{ opacity:0.45; cursor:default; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon" id="icon"><div class="spinner"></div></div>
+    <h1 id="title">Checking you in…</h1>
+    <p id="sub">Hold on a second</p>
+    <div class="time" id="time"></div>
+    <div class="choice-row" id="choiceRow" style="display:none;">
+      <button class="choice-btn" id="depositBtn" type="button">Deposit</button>
+      <button class="choice-btn" id="claimBtn" type="button">Claim</button>
+    </div>
+    <div id="configWarning">⚠ CONFIG.SCRIPT_URL isn't set. Open this file, find CONFIG near the top of the &lt;script&gt;, and paste your Apps Script Web App URL in.</div>
+  </div>
+
+<script>
+  // ────────────────────────────────────────────────────────────
+  // CONFIG — built from your Mon–Sat timetable. Edit SCHEDULE below
+  // if your times or subjects ever change. All times are 24-hour
+  // "HH:MM", based on the scanning phone's own clock.
+  //
+  // "Morning Deposit" and "Log-out Claim" ALWAYS log automatically as
+  // their fixed type (see FORCED_TYPES below) — no choice shown.
+  // Every OTHER subject shows two buttons (Deposit / Claim) and lets
+  // the person pick which one applies when they scan.
+  // ────────────────────────────────────────────────────────────
+  const CONFIG = {
+    SCRIPT_URL: "PASTE_YOUR_APPS_SCRIPT_URL_HERE",
+    FORCED_TYPES: {
+      "Morning Deposit": "Deposit",
+      "Log-out Claim": "Claim"
+    },
+    SCHEDULE: {
+      monday: [
+        { label: "Morning Deposit",         start: "06:00", end: "07:40" },
+        { label: "General Math",            start: "07:40", end: "09:40" },
+        { label: "Snacks",                  start: "09:40", end: "10:00" },
+        { label: "Biology 1",               start: "10:00", end: "11:59" },
+        { label: "Lunch",                   start: "12:00", end: "13:00" },
+        { label: "Life and Career Skills",  start: "13:00", end: "15:00" },
+        { label: "General Science",         start: "15:00", end: "17:00" },
+        { label: "HGP",                     start: "17:00", end: "18:00" },
+        { label: "Log-out Claim",           start: "18:00", end: "19:00" }
+      ],
+      tuesday: [
+        { label: "Morning Deposit",         start: "06:00", end: "07:40" },
+        { label: "General Math",            start: "07:40", end: "09:39" },
+        { label: "Snacks",                  start: "09:40", end: "10:00" },
+        { label: "Effective Com",           start: "10:00", end: "11:00" },
+        { label: "Mabisang Kom",            start: "11:00", end: "11:59" },
+        { label: "Lunch",                   start: "12:00", end: "13:00" },
+        { label: "Life and Career Skills",  start: "13:00", end: "15:00" },
+        { label: "Biology 1",               start: "15:00", end: "17:00" },
+        { label: "Log-out Claim",           start: "18:00", end: "19:00" }
+      ],
+      wednesday: [
+        { label: "Morning Deposit",         start: "06:00", end: "07:40" },
+        { label: "General Math",            start: "07:40", end: "09:39" },
+        { label: "Snacks",                  start: "09:40", end: "10:00" },
+        { label: "Effective Com",           start: "10:00", end: "11:00" },
+        { label: "Mabisang Kom",            start: "11:00", end: "11:59" },
+        { label: "Lunch",                   start: "12:00", end: "13:00" },
+        { label: "Pagaaral ng Kasaysayan",  start: "13:00", end: "15:00" },
+        { label: "General Science",         start: "15:00", end: "17:00" },
+        { label: "Log-out Claim",           start: "18:00", end: "19:00" }
+      ],
+      thursday: [
+        { label: "Morning Deposit",         start: "06:00", end: "07:40" },
+        { label: "Pagaaral ng Kasaysayan",  start: "07:40", end: "09:39" },
+        { label: "Snacks",                  start: "09:40", end: "10:00" },
+        { label: "Effective Com",           start: "10:00", end: "11:00" },
+        { label: "Mabisang Kom",            start: "11:00", end: "11:59" },
+        { label: "Lunch",                   start: "12:00", end: "13:00" },
+        { label: "Life and Career Skills",  start: "13:00", end: "15:00" },
+        { label: "Biology 1",               start: "15:00", end: "17:00" },
+        { label: "Log-out Claim",           start: "18:00", end: "19:00" }
+      ],
+      friday: [
+        { label: "Morning Deposit",         start: "06:00", end: "07:40" },
+        { label: "Pagaaral ng Kasaysayan",  start: "07:40", end: "09:39" },
+        { label: "Snacks",                  start: "09:40", end: "10:00" },
+        { label: "General Science",         start: "10:00", end: "11:59" },
+        { label: "Lunch",                   start: "12:00", end: "13:00" },
+        { label: "Biology 1",               start: "13:00", end: "15:00" },
+        { label: "Log-out Claim",           start: "16:00", end: "19:00" }
+      ],
+      saturday: [
+        { label: "Morning Deposit",         start: "06:00", end: "07:40" },
+        { label: "Pagaaral ng Kasaysayan",  start: "07:40", end: "09:39" },
+        { label: "Snacks",                  start: "09:40", end: "10:00" },
+        { label: "General Science",         start: "10:00", end: "11:59" },
+        { label: "Lunch",                   start: "12:00", end: "13:00" },
+        { label: "Biology 1",               start: "13:00", end: "15:00" },
+        { label: "Log-out Claim",           start: "17:00", end: "19:00" }
+      ],
+      sunday: []
+    }
+  };
+
+  const iconEl = document.getElementById('icon');
+  const titleEl = document.getElementById('title');
+  const subEl = document.getElementById('sub');
+  const timeEl = document.getElementById('time');
+  const warnEl = document.getElementById('configWarning');
+  const choiceRowEl = document.getElementById('choiceRow');
+  const depositBtn = document.getElementById('depositBtn');
+  const claimBtn = document.getElementById('claimBtn');
+
+  const ICONS = {
+    success: `<svg viewBox="0 0 24 24" fill="none" stroke="#2BAF66" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+    duplicate: `<svg viewBox="0 0 24 24" fill="none" stroke="#D4A94C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>`,
+    error: `<svg viewBox="0 0 24 24" fill="none" stroke="#E4572E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>`
+  };
+
+  function render(type, title, sub, time) {
+    iconEl.style.background =
+      type === 'success' ? 'rgba(43,175,102,0.16)' :
+      type === 'duplicate' ? 'rgba(212,169,76,0.16)' : 'rgba(228,87,46,0.16)';
+    iconEl.innerHTML = ICONS[type];
+    iconEl.style.display = 'flex';
+    titleEl.textContent = title;
+    subEl.textContent = sub;
+    timeEl.textContent = time || '';
+  }
+
+  function getParams() {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      id: (params.get('id') || '').trim(),
+      name: (params.get('name') || '').trim()
+    };
+  }
+
+  function toMinutes(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  function getDayKey(now) {
+    return ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"][now.getDay()];
+  }
+
+  function findCurrentClass(now) {
+    const today = CONFIG.SCHEDULE[getDayKey(now)] || [];
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return today.find(p => nowMinutes >= toMinutes(p.start) && nowMinutes < toMinutes(p.end));
+  }
+
+  function findNextClass(now) {
+    const today = CONFIG.SCHEDULE[getDayKey(now)] || [];
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const upcoming = today
+      .filter(p => toMinutes(p.start) > nowMinutes)
+      .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    return upcoming[0];
+  }
+
+  function formatClock(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const period = h >= 12 ? 'PM' : 'AM';
+    const h12 = ((h + 11) % 12) + 1;
+    return `${h12}:${m.toString().padStart(2, '0')} ${period}`;
+  }
+
+  let currentId, currentName, currentPeriod;
+
+  async function submitScan(type) {
+    choiceRowEl.style.display = 'none';
+    iconEl.style.display = 'flex';
+    iconEl.style.background = 'rgba(250,247,240,0.08)';
+    iconEl.innerHTML = '<div class="spinner"></div>';
+    titleEl.textContent = 'Recording…';
+    subEl.textContent = currentPeriod.label + (type ? ' — ' + type : '');
+    timeEl.textContent = '';
+
+    try {
+      const url = new URL(CONFIG.SCRIPT_URL);
+      url.searchParams.set('id', currentId);
+      url.searchParams.set('name', currentName);
+      url.searchParams.set('subject', currentPeriod.label);
+      if (type) url.searchParams.set('type', type);
+
+      const res = await fetch(url.toString()); // plain GET — avoids CORS/POST quirks with Apps Script
+      const data = await res.json();
+
+      if (data.status === 'success') {
+        render('success', data.name ? `Welcome, ${data.name}` : currentPeriod.label, `${currentPeriod.label} — ${data.type}`, data.time);
+      } else if (data.status === 'duplicate') {
+        render('duplicate', data.name ? `${data.name}, already recorded` : 'Already recorded', data.message || `${currentPeriod.label} already recorded today`, data.time);
+      } else {
+        render('error', "Couldn't check you in", data.message || 'Please tell a staff member');
+      }
+    } catch (err) {
+      render('error', 'Network error', 'Check your connection and try again');
+    }
+  }
+
+  depositBtn.addEventListener('click', () => submitScan('Deposit'));
+  claimBtn.addEventListener('click', () => submitScan('Claim'));
+
+  async function checkIn() {
+    if (!CONFIG.SCRIPT_URL || CONFIG.SCRIPT_URL.indexOf('PASTE_YOUR') === 0) {
+      warnEl.style.display = 'block';
+      render('error', 'Not set up yet', 'The check-in link needs to be configured.');
+      return;
+    }
+
+    const { id, name } = getParams();
+    if (!id) {
+      render('error', 'Invalid QR code', 'No ID found in this link.');
+      return;
+    }
+
+    const now = new Date();
+    const period = findCurrentClass(now);
+
+    if (!period) {
+      const next = findNextClass(now);
+      render(
+        'error',
+        'No class right now',
+        next ? `Next: ${next.label} at ${formatClock(next.start)}` : "No more classes today"
+      );
+      return;
+    }
+
+    currentId = id;
+    currentName = name;
+    currentPeriod = period;
+
+    if (CONFIG.FORCED_TYPES[period.label]) {
+      // Morning Deposit / Log-out Claim — no choice, submit immediately.
+      submitScan(CONFIG.FORCED_TYPES[period.label]);
+      return;
+    }
+
+    // Regular subject — let the person pick Deposit or Claim.
+    iconEl.style.display = 'none';
+    titleEl.textContent = period.label;
+    subEl.textContent = name ? `Hi ${name} — are you depositing or claiming?` : 'Are you depositing or claiming?';
+    choiceRowEl.style.display = 'flex';
+  }
+
+  checkIn();
+</script>
+</body>
+</html>
